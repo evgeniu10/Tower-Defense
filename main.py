@@ -1,37 +1,123 @@
 import pygame
+from random import randint
 
 maxfps = 60
-window_SIZE = (800, 600)
+winsize = 800,600
 
 class Sprite:
-    def __init__(self, center, image):
+    def __init__(self,center,image):
         self.image = image
         self.rect = image.get_frect()
         self.rect.center = center
-        
     def render(self, surface):
-        surface.blit(self.image, self.rect)
+        surface.blit(self.image,self.rect)
 
-window = pygame.Window("Tower Defense", window_SIZE)
+
+class Movesprite(Sprite):
+    def __init__(self, center, image,speed,direction):
+        super().__init__(center, image)
+        self.speed = speed
+        self.direction = direction
+
+    def update(self):
+        vector = self.direction * self.speed
+        self.rect.move_ip(vector)
+
+pygame.init()
+
+window = pygame.Window("tower defense",winsize)
 surface = window.get_surface()
 clock = pygame.Clock()
+font = pygame.Font(None, 32)
 
-player_image = pygame.Surface([50, 50])
-player = Sprite([window_SIZE[0]/2, window_SIZE[1]/2], player_image)
+player_image = pygame.Surface([50,50])
+player = Sprite([winsize[0]/2,winsize[1]/2],player_image)
 
-running = True
-while running:
-    #обработка событий
+bullets = []
+enemies = []
+
+run = True
+score = 0
+while run:
+    # обработка события
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
-            running = False
-
+            run = False
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            center = pygame.Vector2(player.rect.center)
+            pos = pygame.Vector2(pygame.mouse.get_pos())
+            vector = (pos - center).normalize()
+            img = pygame.Surface([10,10])
+            img.fill("blue")
+            bullet = Movesprite(center,img,7,vector)
+            bullets.append(bullet)
     #обновление объектов
+    if randint (0,100) <= 2:
+        r = randint(1,4)
+        if r == 1:
+            pos = pygame.Vector2(
+                randint(0, winsize[0]),
+                -100,
+            )
+        if r == 2:
+            pos = pygame.Vector2(
+                winsize[0] + 100,
+                randint(0, winsize[1]),
+            )
+        if r == 3:
+            pos = pygame.Vector2(
+                randint(0, winsize[0]),
+                winsize[1] + 100
+            )
+        if r == 4:
+            pos = pygame.Vector2(
+                -100,
+                randint(0, winsize[1]),
+            )
+        center = pygame.Vector2(player.rect.center)
+        vector = (center- pos).normalize()
+        img = pygame.Surface([50,50])
+        img.fill("red")
+        speed = randint(200, 400) / 100
+        enemy = Movesprite(pos, img, speed, vector)
+        enemies.append(enemy)
 
-    #отрисовка
-    surface.fill("red")
+    for bullet in bullets:
+        bullet.update()
+    for enemy in enemies:
+        enemy.update()
+
+    for enemy in enemies:
+        for bullet in bullets:
+            if bullet.rect.colliderect(enemy.rect):
+                score += 1
+                enemies.remove(enemy)
+                bullets.remove(bullet)
+                break
+
+    for enemy in enemies:
+        if player.rect.colliderect(enemy.rect):
+            score = 0
+            enemies.clear()
+            bullets.clear()
+            break
+
+
+    # отрисовка
+    surface.fill("green")
+
+    for bullet in bullets:
+        bullet.render(surface)
+    for enemy in enemies:
+        enemy.render(surface)
     player.render(surface)
-    window.flip()
 
+    text = "Баллы: " + str(score)
+    image = font.render(text, True, "black")
+    surface.blit(image, [10, 10])
+
+    window.flip()
     clock.tick(maxfps)
+
+
 
